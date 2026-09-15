@@ -1,5 +1,10 @@
 # Mutare Phoenix LiveView
 
+[![Hex.pm](https://img.shields.io/hexpm/v/mutare_phoenix_live_view.svg)](https://hex.pm/packages/mutare_phoenix_live_view)
+[![Hexdocs](https://img.shields.io/badge/hexdocs-docs-blue.svg)](https://hexdocs.pm/mutare_phoenix_live_view)
+[![CI](https://github.com/foxbenjaminfox/mutare_phoenix_live_view/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/foxbenjaminfox/mutare_phoenix_live_view/actions/workflows/ci.yml)
+[![License](https://img.shields.io/hexpm/l/mutare_phoenix_live_view.svg)](https://github.com/foxbenjaminfox/mutare_phoenix_live_view/blob/master/LICENSE)
+
 Custom [Mutare](https://hex.pm/packages/mutare) mutators for the **Phoenix LiveView surface** —
 the socket navigation, callback reply tuples, stream operations, pushed client events, and
 child-component updates a LiveView performs.
