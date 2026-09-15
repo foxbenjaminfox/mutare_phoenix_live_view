@@ -1,7 +1,7 @@
 defmodule Mutare.Phoenix.LiveView.Reply do
   @moduledoc """
   `:lv_reply` — drops the optional trailing element of a LiveView callback's return tuple,
-  reshaping it into a different but still valid return. Fires in modules that implement
+  reshaping it into a different but still valid return. Applies in modules that implement
   `@behaviour Phoenix.LiveView` **or** `@behaviour Phoenix.LiveComponent`:
 
       handle_event/3   {:reply, payload, socket}  ->  {:noreply, socket}
@@ -10,16 +10,16 @@ defmodule Mutare.Phoenix.LiveView.Reply do
 
   A survivor means no test checks the dropped element — the JS-hook reply payload, or the
   `mount` `temporary_assigns:` / `layout:` option. A `Phoenix.LiveComponent`'s `handle_event/3`
-  returns the same `{:reply, payload, socket}` shape, so its reply payload is the same untested
-  seam; the `{:ok, socket, opts}` (mount) reshape simply never matches a component return.
+  returns the same `{:reply, payload, socket}` shape, so the same mutation tests its reply
+  payload; the `{:ok, socket, opts}` (mount) reshape never matches a component return.
 
-  Recognised by tuple shape, independent of which callback it sits in. The 2-tuples
+  Matched by tuple shape, independent of which callback contains it. The 2-tuples
   `{:noreply, socket}` / `{:ok, socket}` have nothing to drop and are left alone. Silence a
   site with `# mutare:ignore[lv_reply]`.
 
   Under `--no-expand-uses` the `@behaviour` that `use Phoenix.LiveView` / `use
-  Phoenix.LiveComponent` injects is invisible, so `:lv_reply` no-ops; a direct `@behaviour`
-  still works.
+  Phoenix.LiveComponent` injects is not expanded, so `:lv_reply` produces no mutations;
+  a direct `@behaviour` still works.
   """
   @behaviour Mutare.Mutator
   @behaviour Mutare.Mutator.Structural
@@ -41,9 +41,9 @@ defmodule Mutare.Phoenix.LiveView.Reply do
   def mutate(_node), do: :skip
 
   @doc """
-  Offer the reshaped LiveView return for `tail`, but only inside a module that implements one
-  of `#{inspect(@gated_behaviours)}` (read from `context.behaviours`). The behaviour-aware
-  variant of `c:Mutare.Mutator.Structural.return_replacements/1`.
+  Return replacements for the LiveView return tuple `tail`, but only inside a module that
+  implements one of `#{inspect(@gated_behaviours)}` (read from `context.behaviours`).
+  The behaviour-aware variant of `c:Mutare.Mutator.Structural.return_replacements/1`.
   """
   @impl Mutare.Mutator.Structural
   @spec return_replacements(Macro.t(), Mutare.Mutator.Structural.context()) :: [Macro.t()]

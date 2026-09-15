@@ -7,7 +7,7 @@ defmodule Mutare.Phoenix.LiveView.Stream do
 
       stream_insert(socket, name, item)  <->  stream_delete(socket, name, item)
 
-  Inserting where the code meant to delete (or vice versa) leaves the wrong rows in the
+  Replacing a deletion with an insertion (or vice versa) leaves the wrong rows in the
   `phx-update="stream"` container. A test that asserts a stream's *contents* after the event
   kills it; one that only checks the event returned lets it survive. Only the 3-argument form
   is swapped — `stream_insert` also exists at arity 4 but `stream_delete` does not, so a
@@ -19,8 +19,8 @@ defmodule Mutare.Phoenix.LiveView.Stream do
 
   Prepend vs append (`-1`, the default, appends). Tests overwhelmingly assert an item is
   *present*, rarely *where* — a survivor means nothing pins the insertion position. Only the
-  two boundary literals swap; any other `at:` value (a computed index, `at: 2`) is left to
-  core's `IntegerLiteral`. The swap substitutes exactly the `at:` value node, so core's
+  two boundary literals are swapped; core's `IntegerLiteral` still applies to other `at:`
+  values (a computed index, `at: 2`). The swap substitutes exactly the `at:` value node, so core's
   `Mutare.Transform.Overlap` recognises it as covering and prunes `IntegerLiteral`'s redundant
   leaf mutants (`0 → 1`, `0 → -1`) at that node — this family's position swap is the one
   informative mutant there.
@@ -33,12 +33,12 @@ defmodule Mutare.Phoenix.LiveView.Stream do
 
   The unbounded stream is a valid-but-wrong program: without the limit the client container
   grows without pruning. A survivor means no test fills past the limit and asserts the pruned
-  contents. (Presence-drop of the *entry* is not core-owned; the limit's numeric *value* stays
-  `IntegerLiteral`'s — an off-by-one on the boundary is a genuinely different question.)
+  contents. Core mutators do not remove the *entry*; `IntegerLiteral` still mutates the limit's
+  numeric *value* to test off-by-one errors at the boundary.
 
   No `reset:` mutation, deliberately: dropping `reset: true` is equivalent to core
   `BooleanLiteral`'s `true → false` flip on the same literal (`false` is the default), so a
-  drop here would double-report the same mutant — an ownership violation. The same holds for
+  drop here would report the same mutant twice. The same holds for
   `stream_insert/4`'s boolean `update_only:` option.
 
   Suppress one kind with `# mutare:ignore[lv_stream:swap]` / `[lv_stream:at]` /

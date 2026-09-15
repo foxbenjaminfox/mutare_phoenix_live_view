@@ -18,13 +18,13 @@ defmodule Mutare.Phoenix.LiveView do
       swap `stream_insert/4`'s `at: 0` ↔ `at: -1`, drop a `limit:` option.
     * `Mutare.Phoenix.LiveView.Event` — `:lv_event`: remove `push_event/3`.
     * `Mutare.Phoenix.LiveView.SendUpdate` — `:lv_send_update`: remove `send_update/2,3` /
-      `send_update_after/3,4` (the `LiveComponent` sibling of `:lv_event`'s dropped client
-      push), or drop `send_update_after`'s delay (an immediate `send_update`).
+      `send_update_after/3,4` (component updates, analogous to `:lv_event`'s dropped client
+      events), or drop `send_update_after`'s delay (an immediate `send_update`).
     * `Mutare.Phoenix.LiveView.Hook` — `:lv_hook`: remove `attach_hook/4` / `detach_hook/3`.
 
   Auth-hook `:cont`/`:halt` decisions (in `on_mount` and inside hook functions) are covered by
   Mutare's built-in `:convention` family (on by default), not by this package — `:lv_hook`
-  removes the attachment call itself, a different axis.
+  removes the attachment call itself.
 
   ## Usage
 
@@ -34,9 +34,8 @@ defmodule Mutare.Phoenix.LiveView do
       # .mutare.exs — a LiveView app
       [mutators: [:builtins] ++ Mutare.Phoenix.LiveView.all()]
 
-  A full-stack app that also wants the conn-level and controller-level families composes all
-  four groups, and lists `Mutare.Phoenix` under `:extensions` for its defensive Phoenix macro
-  routing:
+  For a full-stack app, combine all four groups to include the conn-level and controller-level
+  families, and list `Mutare.Phoenix` under `:extensions` for its Phoenix macro routing:
 
       # .mutare.exs — a full-stack Phoenix + LiveView app
       [

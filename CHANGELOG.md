@@ -24,8 +24,8 @@ Initial release.
   `at: 0 ↔ at: -1` on `stream_insert/4` (`at` — prepend vs append; the
   covering rewrite supersedes core's integer leaves there via overlap
   pruning); drops the `limit:` entry of `stream/4` / `stream_insert/4`
-  (`limit`). A `reset: true` drop is deliberately absent — it is core's
-  boolean flip in disguise.
+  (`limit`). Dropping `reset: true` is omitted because it is equivalent to
+  core's boolean flip.
 - `Mutare.Phoenix.LiveView.Event` (`:lv_event`) — removes `push_event/3,4`,
   collapsing to the socket (or `Function.identity()` when piped).
 - `Mutare.Phoenix.LiveView.SendUpdate` (`:lv_send_update`) — removes

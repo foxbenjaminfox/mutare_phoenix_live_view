@@ -40,17 +40,17 @@ variant labels — the ones in parentheses above — so `# mutare:ignore[lv_stre
 `# mutare:ignore[lv_send_update:immediate]` suppresses one kind without silencing the rest.
 
 Two positions are additionally *pinned* against Mutare's built-in value families:
-`send_update_after`'s delay (the `immediate` mutant owns the timing question, so core's
+`send_update_after`'s delay (the `immediate` mutant tests whether the delay matters, so core's
 near-unkillable `1000 → 1001` mutants are skipped there) and a hook's name/stage atoms (a
 renamed hook is near-equivalent; a mutated stage just crashes).
 
 The auth-hook `:cont`/`:halt` decision (`on_mount`/`attach_hook`) is **not** in this package —
 it is covered by Mutare's built-in `:convention` family (on by default), which flips the atom
-literal wherever it appears. The marquee LiveView auth-bypass coverage comes for free.
+literal wherever it appears. This tests for LiveView auth bypasses without an additional family.
 
 ## Usage
 
-`mutare_phoenix_live_view` rides on the [Mutare](https://hex.pm/packages/mutare) engine and
+`mutare_phoenix_live_view` uses the [Mutare](https://hex.pm/packages/mutare) engine and
 builds on `mutare_phoenix` (and, through it, `mutare_plug`), so add them as `:dev`/`:test`
 dependencies:
 
@@ -74,9 +74,8 @@ so include the `:builtins` group token to keep the built-ins on (it includes `:c
 [mutators: [:builtins] ++ Mutare.Phoenix.LiveView.all()]
 ```
 
-A full-stack app that also wants the conn-level and controller-level families composes all
-four groups, and lists `Mutare.Phoenix` under `:extensions` for its defensive Phoenix macro
-routing:
+For a full-stack app, combine all four groups to include the conn-level and controller-level
+families, and list `Mutare.Phoenix` under `:extensions` for its Phoenix macro routing:
 
 ```elixir
 # .mutare.exs — a full-stack Phoenix + LiveView app
@@ -105,7 +104,7 @@ a crash.
 
 The one exception is `push_navigate → push_patch`: `push_patch` is only valid to the *same*
 LiveView, so against a route backed by a different LiveView the mutant raises at runtime and the
-kill is the uninformative kind. The swap still earns its keep in the common same-LiveView case,
+kill is the uninformative kind. The swap is still useful in the common same-LiveView case,
 and the `push_patch → push_navigate` direction is always a valid alternative.
 
 ## Example
@@ -122,7 +121,7 @@ mix mutare examples/demo
 
 ## Scope
 
-The `Plug.Conn` families live in [`mutare_plug`](https://hex.pm/packages/mutare_plug) and the
+The `Plug.Conn` families are defined in [`mutare_plug`](https://hex.pm/packages/mutare_plug) and the
 `Phoenix.Controller` families in [`mutare_phoenix`](https://hex.pm/packages/mutare_phoenix);
 the mutation engine is [`mutare`](https://hex.pm/packages/mutare). Compose `Mutare.Plug.all/0`
 and `Mutare.Phoenix.all/0` alongside `Mutare.Phoenix.LiveView.all/0` (see "Usage") for the

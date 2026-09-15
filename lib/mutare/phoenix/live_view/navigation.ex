@@ -11,9 +11,9 @@ defmodule Mutare.Phoenix.LiveView.Navigation do
 
   One caveat on the `push_navigate → push_patch` direction: `push_patch` is only valid to the
   *same* LiveView, so patching to a route backed by a *different* LiveView raises at runtime —
-  an uninformative kill (any test exercising the line dies) rather than a survivor. The common
-  same-LiveView case is a genuine seam, and the `push_patch → push_navigate` direction is always
-  valid.
+  an uninformative kill (any test exercising the line fails). The swap tests navigation
+  behaviour in the common same-LiveView case, and the `push_patch → push_navigate` direction
+  is always valid.
 
   Matches direct (`Phoenix.LiveView.push_navigate(...)`), aliased, and bare-imported
   (`use`-injected) calls. Silence a site with `# mutare:ignore[lv_nav]`.

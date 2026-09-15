@@ -41,8 +41,8 @@ defmodule Phoenix.LiveView do
   defp navigate(socket, target), do: %{socket | navigation: target}
 
   @doc """
-  Record a client *event* push. Whether the client was told anything is observable in
-  `socket.pushed_events`, so a thorough test could assert it — the demo's test doesn't.
+  Record a client *event* push. Pushed events are recorded in
+  `socket.pushed_events`, so a thorough test could assert them — the demo's test doesn't.
   """
   def push_event(%__MODULE__{} = socket, event, payload),
     do: %{socket | pushed_events: socket.pushed_events ++ [{event, payload}]}
@@ -56,8 +56,8 @@ defmodule Phoenix.LiveView do
     do: %{socket | stream_ops: socket.stream_ops ++ [{:delete, name, item}]}
 
   @doc """
-  Tell a child component to re-render with new assigns. Returns `:ok` (never the socket), and
-  the notification lands in the caller's mailbox — so a thorough test could `assert_received`
+  Record an update to a child component's assigns. Returns `:ok` (never the socket), and
+  sends the notification to the caller's mailbox — so a thorough test could `assert_received`
   it; the demo's test deliberately doesn't.
   """
   def send_update(module, assigns) do

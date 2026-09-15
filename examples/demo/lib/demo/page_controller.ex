@@ -7,7 +7,7 @@ defmodule Demo.PageController do
   as in the base package's demo.
   """
 
-  @doc "Create a record and answer 201 Created — the test checks only the body (`:http_status`)."
+  @doc "Create a record and return 201 Created — the test checks only the body (`:http_status`)."
   def create(conn, _params) do
     conn
     |> Plug.Conn.put_status(:created)

@@ -13,12 +13,11 @@ defmodule Mutare.Phoenix.LiveView.Hook do
   `# mutare:ignore[lv_hook:attach]` / `[lv_hook:detach]`, or the whole family with
   `# mutare:ignore[lv_hook]`.
 
-  Only the attachment is this family's seam. The `:cont`/`:halt` decision *inside* a hook
-  function (and in `on_mount/4`) belongs to Mutare's built-in `:convention` family, which
-  swaps those atoms wherever they appear — enabling both families mutates the two axes
-  independently.
+  This family mutates attachment and detachment calls. Mutare's built-in `:convention`
+  family swaps the `:cont`/`:halt` return tags *inside* a hook function (and in `on_mount/4`)
+  wherever those atoms appear. Enabling both families tests these behaviours independently.
 
-  Only the real arities fire — `attach_hook/4` and `detach_hook/3` — so a name-matched call
+  Only calls to `attach_hook/4` and `detach_hook/3` are mutated, so a name-matched call
   of any other arity (reachable only by an explicit qualifier) is left alone, keeping every
   metamutant compiling. Piped calls are removed with the `Elixir.Function.identity()` no-op
   stage (the `:lv_event` trick — the `:Elixir`-led alias is never rewritten by alias

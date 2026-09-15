@@ -1,6 +1,6 @@
 defmodule Mutare.Phoenix.LiveView.Event do
   @moduledoc """
-  `:lv_event` — removes `Phoenix.LiveView.push_event/3,4`, the call that ships a
+  `:lv_event` — removes `Phoenix.LiveView.push_event/3,4`, which sends a
   server-initiated event to the client's `handleEvent` JS hook
   (`push_event(socket, "highlight", %{id: 1})`, optionally with trailing options such as
   `dispatch: :before`):

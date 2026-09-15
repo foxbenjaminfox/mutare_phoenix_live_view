@@ -87,16 +87,15 @@ what it asserts.
 
 - **`:lv_event` — the dropped client event** (`SongsLive` "select"). The view
   pushes a `"highlight"` event to the client's JS hook; the test only checks the event
-  returned `:noreply`, never that the client was told anything. So removing the `push_event`
-  entirely is invisible — the LiveView sibling of a forgotten `halt`, killed only by
-  `assert_push_event`.
+  returned `:noreply`, never that the client received an event. Removing `push_event`
+  therefore survives; an `assert_push_event` assertion would kill the mutant.
 
-- **`:lv_send_update` — the unnotified component** (`SongsLive` "refresh"). The view tells the
-  cart **component** to re-render with the new count via `send_update`; the test only checks the
+- **`:lv_send_update` — the missing component update** (`SongsLive` "refresh"). The view sends the
+  new count to the cart **component** via `send_update`; the test only checks the
   event returned `:noreply`, never that the component was notified. So removing the `send_update`
-  (it collapses to `:ok`, the value it returns — not the socket) is invisible — the
-  server→component sibling of `:lv_event`, killed only by asserting the component re-rendered
-  (`render_component`).
+  (it collapses to `:ok`, the value it returns — not the socket) survives. This tests
+  server→component updates, as `:lv_event` tests server→client events. Assert that the component
+  re-rendered (`render_component`) to kill the mutant.
 
 ## The auth-bypass survivor (a Mutare built-in)
 
@@ -107,11 +106,12 @@ what it asserts.
   anonymous request now allowed straight through to the guarded LiveView, the classic
   auth-bypass — survives. **No mutator in this package does this**: `:cont` ↔ `:halt` is a
   built-in `Mutare.Mutators.ConventionAtom` swap (on by default), which matches the atom
-  literal regardless of module/behaviour. The marquee LiveView auth coverage comes for free.
+  literal regardless of module/behaviour. This tests for LiveView auth bypasses without an
+  additional family.
 
 ## The mutare_plug survivor
 
-- **`:http_status`** (`PageController.create`) — answers `201 Created` but the test asserts
+- **`:http_status`** (`PageController.create`) — returns `201 Created` but the test asserts
   only the body, so swapping `:created` for another success (`:ok`/`:accepted`) survives.
 
 Composing the three presets
