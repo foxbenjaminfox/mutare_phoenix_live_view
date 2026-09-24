@@ -6,7 +6,9 @@ defmodule Mutare.Phoenix.LiveView.SendUpdateTest do
   to the stand-in `:ok`, `send_update_after/3,4` to a fresh `:erlang.make_ref()`. `immediate`
   keeps the update but drops `send_update_after`'s delay — a `send_update` now, followed by a
   fresh ref so the expression keeps the documented `reference()` type. Matches direct, aliased,
-  and bare-imported (`use`-style) forms; the never-idiomatic piped form is left alone.
+  and bare-imported (`use`-style) forms; a piped call is the same call and gets the same mutants.
+  The `immediate` block is parenthesized where it replaces a `do:` value, so the patched source
+  reads as the mutant that ran.
   """
   use ExUnit.Case, async: true
 
@@ -66,13 +68,13 @@ defmodule Mutare.Phoenix.LiveView.SendUpdateTest do
                [
                  {"send_update_after(Cart, [id: 1], 1000)", ":erlang.make_ref()"},
                  {"send_update_after(Cart, [id: 1], 1000)",
-                  "send_update(Cart, id: 1)\n:erlang.make_ref()"}
+                  "(send_update(Cart, id: 1)\n:erlang.make_ref())"}
                ]
     end
 
     test "the arity-4 pid form keeps the pid on the immediate send_update/3" do
       assert {"send_update_after(pid, Cart, [id: 1], 1000)",
-              "send_update(pid, Cart, id: 1)\n:erlang.make_ref()"} in su_diffs(
+              "(send_update(pid, Cart, id: 1)\n:erlang.make_ref())"} in su_diffs(
                live("  def go(pid), do: send_update_after(pid, Cart, [id: 1], 1000)")
              )
     end
@@ -82,7 +84,9 @@ defmodule Mutare.Phoenix.LiveView.SendUpdateTest do
         "defmodule L do\n  def go(s), do: Phoenix.LiveView.send_update_after(Cart, [id: 1], 5)\nend\n"
 
       assert {"Phoenix.LiveView.send_update_after(Cart, [id: 1], 5)",
-              "Phoenix.LiveView.send_update(Cart, id: 1)\n:erlang.make_ref()"} in su_diffs(source)
+              "(Phoenix.LiveView.send_update(Cart, id: 1)\n:erlang.make_ref())"} in su_diffs(
+               source
+             )
     end
 
     test "an aliased call keeps its alias on the immediate sibling" do
@@ -94,7 +98,7 @@ defmodule Mutare.Phoenix.LiveView.SendUpdateTest do
       """
 
       assert {"LV.send_update_after(Cart, [id: 1], 5)",
-              "LV.send_update(Cart, id: 1)\n:erlang.make_ref()"} in su_diffs(source)
+              "(LV.send_update(Cart, id: 1)\n:erlang.make_ref())"} in su_diffs(source)
     end
   end
 
@@ -139,12 +143,17 @@ defmodule Mutare.Phoenix.LiveView.SendUpdateTest do
   end
 
   describe "pipe awareness" do
-    test "a piped send_update is left alone (no faithful pass-through, never idiomatic)" do
-      assert su_diffs(live("  def go(s), do: s |> send_update(id: 1)")) == []
+    test "a piped send_update is the direct call: removed to :ok over the whole pipe" do
+      assert su_diffs(live("  def go(s), do: s |> send_update(id: 1)")) ==
+               [{"s |> send_update(id: 1)", ":ok"}]
     end
 
-    test "a piped send_update_after is left alone" do
-      assert su_diffs(live("  def go(s), do: s |> send_update_after([id: 1], 1000)")) == []
+    test "a piped send_update_after gets both kinds, the immediate one keeping the pipe" do
+      assert su_diffs(live("  def go(s), do: s |> send_update_after([id: 1], 1000)")) == [
+               {"s |> send_update_after([id: 1], 1000)", ":erlang.make_ref()"},
+               {"s |> send_update_after([id: 1], 1000)",
+                "(s |> send_update(id: 1)\n:erlang.make_ref())"}
+             ]
     end
   end
 
@@ -200,15 +209,6 @@ defmodule Mutare.Phoenix.LiveView.SendUpdateTest do
                  "Phoenix.LiveView.send_update(Cart, id: 1)\n:erlang.make_ref()"
                ]
     end
-
-    test "a piped stage node yields nothing (piped is left alone)" do
-      assert node_mutations("Phoenix.LiveView.send_update(id: 1)", SendUpdate, :piped) == []
-    end
-
-    test "node-local mutate/1 never fires (it has no pipe context)" do
-      assert SendUpdate.mutate(Mutare.AST.parse!("Phoenix.LiveView.send_update(Cart, id: 1)")) ==
-               :skip
-    end
   end
 
   test "every embedded mutant compiles" do
@@ -221,6 +221,8 @@ defmodule Mutare.Phoenix.LiveView.SendUpdateTest do
         send_update(pid, Cart, id: "cart")
         send_update_after(Cart, [id: "cart"], 1_000)
         send_update_after(pid, Cart, [id: "cart"], 500)
+        pid |> send_update(Cart, id: "cart")
+        pid |> send_update_after(Cart, [id: "cart"], 500)
         :ok
       end
 

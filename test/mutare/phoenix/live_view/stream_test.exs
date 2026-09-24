@@ -226,11 +226,6 @@ defmodule Mutare.Phoenix.LiveView.StreamTest do
                  "Phoenix.LiveView.stream_insert(s, :k, x, at: 0)"
                ]
     end
-
-    test "node-local mutate/1 never fires (it has no pipe context)" do
-      node = Mutare.AST.parse!("Phoenix.LiveView.stream_insert(s, :k, x)")
-      assert StreamMut.mutate(node) == :skip
-    end
   end
 
   test "every embedded mutant compiles" do

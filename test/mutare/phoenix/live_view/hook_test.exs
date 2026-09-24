@@ -1,7 +1,7 @@
 defmodule Mutare.Phoenix.LiveView.HookTest do
   @moduledoc """
-  `:lv_hook` — removes a lifecycle-hook management call, pipe-aware: non-piped → the socket,
-  piped → `Function.identity()`. Two variant-labelled kinds: `attach` (`attach_hook/4` — the
+  `:lv_hook` — removes a lifecycle-hook management call, collapsing it to the socket in the
+  direct and the piped spelling alike. Two variant-labelled kinds: `attach` (`attach_hook/4` — the
   hook never runs) and `detach` (`detach_hook/3` — the hook keeps running). The hook name and
   stage arguments are routed `:raw`, so core's value families
   leave those identifiers alone. Matches direct, aliased, and bare-imported (`use`-style)
@@ -54,23 +54,21 @@ defmodule Mutare.Phoenix.LiveView.HookTest do
   end
 
   describe "pipe awareness" do
-    test "a piped attach_hook stage becomes the identity no-op" do
+    test "a piped attach_hook stage collapses to the socket, diffed over the pipe" do
       body = "  def go(s), do: s |> attach_hook(:log, :handle_event, &h/3)"
 
-      assert hook_diffs(live(body)) ==
-               [{"attach_hook(:log, :handle_event, &h/3)", "Elixir.Function.identity()"}]
+      assert hook_diffs(live(body)) == [{"s |> attach_hook(:log, :handle_event, &h/3)", "s"}]
     end
 
-    test "a piped detach_hook stage becomes the identity no-op" do
+    test "a piped detach_hook stage collapses to the socket" do
       assert hook_diffs(live("  def go(s), do: s |> detach_hook(:log, :handle_event)")) ==
-               [{"detach_hook(:log, :handle_event)", "Elixir.Function.identity()"}]
+               [{"s |> detach_hook(:log, :handle_event)", "s"}]
     end
 
-    test "attach_hook mid-chain is still removed" do
+    test "attach_hook mid-chain is still removed, taking its upstream along" do
       body = "  def go(s), do: s |> attach_hook(:log, :handle_event, &h/3) |> assign(:x, 1)"
 
-      assert hook_diffs(live(body)) ==
-               [{"attach_hook(:log, :handle_event, &h/3)", "Elixir.Function.identity()"}]
+      assert hook_diffs(live(body)) == [{"s |> attach_hook(:log, :handle_event, &h/3)", "s"}]
     end
   end
 
@@ -165,16 +163,6 @@ defmodule Mutare.Phoenix.LiveView.HookTest do
     test "qualified attach_hook removes to its first argument" do
       assert node_mutations("Phoenix.LiveView.attach_hook(s, :log, :handle_event, &h/3)", Hook) ==
                ["s"]
-    end
-
-    test "a piped stage node yields the identity no-op" do
-      assert node_mutations("Phoenix.LiveView.detach_hook(:log, :handle_event)", Hook, :piped) ==
-               ["Elixir.Function.identity()"]
-    end
-
-    test "node-local mutate/1 never fires (it has no pipe context)" do
-      node = Mutare.AST.parse!("Phoenix.LiveView.attach_hook(s, :log, :handle_event, &h/3)")
-      assert Hook.mutate(node) == :skip
     end
   end
 

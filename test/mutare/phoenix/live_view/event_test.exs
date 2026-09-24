@@ -1,8 +1,9 @@
 defmodule Mutare.Phoenix.LiveView.EventTest do
   @moduledoc """
   `:lv_event` — removes `Phoenix.LiveView.push_event/3,4` (the "forgot to push a client event"
-  removal, the LiveView sibling of `:plug_halt`), pipe-aware: non-piped → the socket, piped →
-  `Function.identity()`. Matches direct, aliased, and bare-imported (`use`-style) forms.
+  removal, the LiveView sibling of `:plug_halt`): the call collapses to its socket, in the
+  direct and the piped spelling alike. Matches direct, aliased, and bare-imported (`use`-style)
+  forms.
   """
   use ExUnit.Case, async: true
 
@@ -48,21 +49,21 @@ defmodule Mutare.Phoenix.LiveView.EventTest do
   end
 
   describe "pipe awareness" do
-    test "a piped stage becomes the identity no-op (the only compile-safe removal)" do
+    test "a piped stage collapses to the socket piped into it, diffed over the pipe" do
       assert event_diffs(live("  def go(s), do: s |> push_event(\"ping\", %{})")) ==
-               [{"push_event(\"ping\", %{})", "Elixir.Function.identity()"}]
+               [{"s |> push_event(\"ping\", %{})", "s"}]
     end
 
-    test "push_event mid-chain is still removed" do
+    test "push_event mid-chain is still removed, taking its upstream along" do
       body = "  def go(s), do: s |> push_event(\"a\", %{}) |> assign(:x, 1)"
-      assert event_diffs(live(body)) == [{"push_event(\"a\", %{})", "Elixir.Function.identity()"}]
+      assert event_diffs(live(body)) == [{"s |> push_event(\"a\", %{})", "s"}]
     end
 
-    test "a piped arity-4 stage (three visible args) becomes the identity no-op" do
+    test "a piped arity-4 stage (the socket plus three written args) collapses the same way" do
       body = "  def go(s), do: s |> push_event(\"a\", %{}, dispatch: :before)"
 
       assert event_diffs(live(body)) ==
-               [{"push_event(\"a\", %{}, dispatch: :before)", "Elixir.Function.identity()"}]
+               [{"s |> push_event(\"a\", %{}, dispatch: :before)", "s"}]
     end
   end
 
@@ -99,17 +100,6 @@ defmodule Mutare.Phoenix.LiveView.EventTest do
   describe "pure-AST node path (mutations/3)" do
     test "qualified push_event removes to its first argument" do
       assert node_mutations("Phoenix.LiveView.push_event(s, \"e\", %{})", Event) == ["s"]
-    end
-
-    test "a piped stage node yields the identity no-op" do
-      assert node_mutations("Phoenix.LiveView.push_event(\"e\", %{})", Event, :piped) == [
-               "Elixir.Function.identity()"
-             ]
-    end
-
-    test "node-local mutate/1 never fires (it has no pipe context)" do
-      assert Event.mutate(Mutare.AST.parse!("Phoenix.LiveView.push_event(s, \"e\", %{})")) ==
-               :skip
     end
   end
 

@@ -43,11 +43,11 @@ defmodule Mutare.Phoenix.LiveView.SendUpdate do
   mutation such as `1_000 → 1_001` is unlikely to affect observable behaviour, which is why
   those families skip timeout literals.
 
-  Because no socket flows through, these calls are never idiomatically piped (a direct pipe
-  would feed the module/pid slot), so a piped occurrence is left alone rather than given a
-  non-faithful `Function.identity()` pass-through. Only calls to `send_update/2,3`
-  and `send_update_after/3,4` are mutated, so a name-matched call of any other arity (reachable
-  only by an explicit qualifier) is left alone, keeping every metamutant compiling.
+  No socket flows through these calls, so a pipe into one feeds the module/pid slot
+  (`Cart |> send_update(id: 1)`); it is the same call, and gets the same mutants, reported
+  over the whole pipe. Only calls to `send_update/2,3` and `send_update_after/3,4` are
+  mutated, so a name-matched call of any other arity (reachable only by an explicit
+  qualifier) is left alone, keeping every metamutant compiling.
 
   Matches direct (`Phoenix.LiveView.send_update(...)`), aliased, and bare-imported
   (`use`-injected) calls. Like `:lv_event`, this family has a high equivalent-mutant rate in
@@ -57,7 +57,6 @@ defmodule Mutare.Phoenix.LiveView.SendUpdate do
 
   alias Mutare.AST
   alias Mutare.Calls
-  alias Mutare.Mutator
   alias Mutare.Mutator.Mutation
 
   # The `rebuild` closure `Calls.resolved_call_to/3` hands back: re-emits the call in its
@@ -68,19 +67,13 @@ defmodule Mutare.Phoenix.LiveView.SendUpdate do
   @spec name() :: :lv_send_update
   def name, do: :lv_send_update
 
-  # Never fires node-locally: recognising the call needs its effective arity, and the piped
-  # form is deliberately skipped — both need the pipe context only `mutate/2` carries.
+  # A pipe stage is offered as the direct call it is sugar for, so the arity gates below read
+  # the argument list as is.
   @impl Mutare.Mutator
-  @spec mutate(Macro.t()) :: :skip
-  def mutate(_node), do: :skip
-
-  # The `%{pipe_mode: …}` head is total over every context the engine threads here, so there is
-  # no catch-all clause — see `Navigation.mutate/2` for why a fallback would be dead code.
-  @impl Mutare.Mutator
-  @spec mutate(Macro.t(), Mutator.context()) :: :skip | [Mutation.t()]
-  def mutate(node, %{pipe_mode: pipe_mode}) do
+  @spec mutate(Macro.t()) :: :skip | [Mutation.t()]
+  def mutate(node) do
     case Calls.resolved_call_to(node, Phoenix.LiveView) do
-      {:ok, fun, args, rebuild} -> mutations(fun, args, pipe_mode, rebuild)
+      {:ok, fun, args, rebuild} -> mutations(fun, args, rebuild)
       :error -> :skip
     end
   end
@@ -105,17 +98,12 @@ defmodule Mutare.Phoenix.LiveView.SendUpdate do
     ]
   end
 
-  # A piped call is left alone: it returns `:ok` / a ref, not its left side, so
-  # `Function.identity()` would change the value — and a direct pipe into the module/pid slot is
-  # never idiomatic anyway.
-  @spec mutations(atom(), [Macro.t()], Mutator.pipe_mode(), rebuild()) :: :skip | [Mutation.t()]
-  defp mutations(_fun, _args, :piped, _rebuild), do: :skip
-
   # `send_update/2,3` (`(module, assigns)` / `(pid, module, assigns)`): removal collapses the
   # *statement* to the stand-in `:ok` return. The arity pin keeps a wrong-arity qualified call
   # (the only way a non-matching arity reaches here) unmutated, so every metamutant compiles.
-  defp mutations(:send_update, args, pipe_mode, _rebuild) do
-    if Mutator.effective_arity(args, pipe_mode) in [2, 3],
+  @spec mutations(atom(), [Macro.t()], rebuild()) :: :skip | [Mutation.t()]
+  defp mutations(:send_update, args, _rebuild) do
+    if length(args) in [2, 3],
       do: [Mutation.tagged(AST.literal(:ok), "remove")],
       else: :skip
   end
@@ -123,8 +111,8 @@ defmodule Mutare.Phoenix.LiveView.SendUpdate do
   # `send_update_after/3,4` (the same two shapes plus the trailing delay): removal collapses to
   # a fresh reference, and the `immediate` kind reschedules the update for *now* — both arities
   # translate cleanly to the `send_update` sibling by dropping the trailing delay.
-  defp mutations(:send_update_after, args, pipe_mode, rebuild) do
-    if Mutator.effective_arity(args, pipe_mode) in [3, 4],
+  defp mutations(:send_update_after, args, rebuild) do
+    if length(args) in [3, 4],
       do: [
         Mutation.tagged(ref_call(), "remove"),
         Mutation.tagged(immediate(args, rebuild), "immediate")
@@ -132,7 +120,7 @@ defmodule Mutare.Phoenix.LiveView.SendUpdate do
       else: :skip
   end
 
-  defp mutations(_fun, _args, _pipe_mode, _rebuild), do: :skip
+  defp mutations(_fun, _args, _rebuild), do: :skip
 
   # The `immediate` mutant: `send_update(...same args minus the delay...)` followed by a fresh
   # reference, so the value the expression yields keeps `send_update_after`'s documented
@@ -143,8 +131,8 @@ defmodule Mutare.Phoenix.LiveView.SendUpdate do
   defp immediate(args, rebuild),
     do: {:__block__, [], [rebuild.(:send_update, Enum.drop(args, -1)), ref_call()]}
 
-  # `:erlang.make_ref()` — the `:erlang`-qualified BIF is never rewritten by alias resolution
-  # (the `:lv_event` `Elixir.Function.identity()` trick), so the no-op always names the real one.
+  # `:erlang.make_ref()` — the `:erlang`-qualified BIF is never rewritten by alias resolution,
+  # so the stand-in always names the real one.
   @spec ref_call() :: Macro.t()
   defp ref_call, do: {{:., [], [:erlang, :make_ref]}, [], []}
 end

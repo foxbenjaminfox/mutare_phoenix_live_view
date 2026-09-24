@@ -156,11 +156,6 @@ defmodule Mutare.Phoenix.LiveView.NavigationTest do
                "Phoenix.LiveView.push_patch(s, to: p)"
              ]
     end
-
-    test "node-local mutate/1 never fires (it has no pipe context for the arity guard)" do
-      node = Mutare.AST.parse!("Phoenix.LiveView.push_navigate(s, to: p)")
-      assert Navigation.mutate(node) == :skip
-    end
   end
 
   test "every embedded mutant compiles" do

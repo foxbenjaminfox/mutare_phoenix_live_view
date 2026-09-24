@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking: requires Mutare 0.4.0 and mutare_phoenix 0.3** (`{:mutare, "~> 0.4.0"}`,
+  `{:mutare_phoenix, "~> 0.3"}`). Mutare 0.4.0 offers a pipe stage to a mutator as the
+  direct call it is sugar for, and removed the pipe-mode API these families were built on;
+  every family now produces through `mutate/1`, reading the socket at argument 0 whichever
+  way the call was written.
+- **A removed pipe stage collapses to the socket piped into it.** `s |> push_event("a", %{})`
+  and `s |> attach_hook(:log, :handle_event, &h/3)` are diffed against `s`; a stage removed
+  in the middle of a chain takes everything upstream of it along
+  (`s |> push_event("a", %{}) |> assign(:x, 1)` shows `s |> push_event("a", %{})` → `s`).
+  Through 0.1.0 such a stage read `push_event("a", %{})` → `Elixir.Function.identity()`.
+  The `:lv_nav`, `:lv_stream` and `:lv_reply` diffs are unchanged: a mutant that keeps the
+  piped socket is still reported at the stage alone.
+- The `:lv_send_update` `immediate` replacement is parenthesized where it stands in for a
+  `do:` value (`(send_update(Cart, id: 1)\n:erlang.make_ref())`), so the patched source is
+  the program the mutant ran.
+
+### Added
+
+- `:lv_send_update` mutates a piped `send_update`/`send_update_after` (`pid |> send_update(Cart,
+  id: 1)` → `:ok`). Such a call was left alone through 0.1.0, when its `:ok`/ref stand-in could
+  not be delivered as a pipe stage; it is the same call as the direct spelling and now gets the
+  same `remove` and `immediate` mutants, diffed over the whole pipe.
+
 ## [0.1.0] - 2026-09-07
 
 Initial release.
@@ -27,7 +52,7 @@ Initial release.
   (`limit`). Dropping `reset: true` is omitted because it is equivalent to
   core's boolean flip.
 - `Mutare.Phoenix.LiveView.Event` (`:lv_event`) — removes `push_event/3,4`,
-  collapsing to the socket (or `Function.identity()` when piped).
+  collapsing to the socket (or `Function.identity()` when piped, through 0.1.0).
 - `Mutare.Phoenix.LiveView.SendUpdate` (`:lv_send_update`) — removes
   `send_update/2,3` / `send_update_after/3,4`, collapsing to a faithful
   stand-in (`:ok` / a fresh `make_ref()` for `_after`'s timer ref)

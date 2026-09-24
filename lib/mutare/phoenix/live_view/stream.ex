@@ -42,8 +42,9 @@ defmodule Mutare.Phoenix.LiveView.Stream do
   `stream_insert/4`'s boolean `update_only:` option.
 
   Suppress one kind with `# mutare:ignore[lv_stream:swap]` / `[lv_stream:at]` /
-  `[lv_stream:limit]`, or the whole family with `# mutare:ignore[lv_stream]`. Pipe forms
-  (`socket |> stream_insert(:songs, song)`) count toward every arity gate.
+  `[lv_stream:limit]`, or the whole family with `# mutare:ignore[lv_stream]`. A pipe form
+  (`socket |> stream_insert(:songs, song)`) is the call it is sugar for, so the socket counts
+  toward every arity gate.
 
   Matches direct, aliased, and bare-imported (`use`-injected) calls. This family has a high
   equivalent-mutant rate in apps that don't assert stream contents — drop it from your preset
@@ -53,7 +54,6 @@ defmodule Mutare.Phoenix.LiveView.Stream do
 
   alias Mutare.AST
   alias Mutare.Calls
-  alias Mutare.Mutator
   alias Mutare.Mutator.Mutation
 
   # The `rebuild` closure `Calls.resolved_call_to/3` hands back: re-emits the call in its
@@ -68,19 +68,13 @@ defmodule Mutare.Phoenix.LiveView.Stream do
   @spec name() :: :lv_stream
   def name, do: :lv_stream
 
-  # Never fires node-locally: every gate below depends on effective arity, which isn't
-  # knowable without pipe context.
+  # A pipe stage is offered as the direct call it is sugar for (the socket at argument 0), so
+  # every arity gate below reads the argument list as is.
   @impl Mutare.Mutator
-  @spec mutate(Macro.t()) :: :skip
-  def mutate(_node), do: :skip
-
-  # The `%{pipe_mode: …}` head is total over every context the engine threads here, so there is
-  # no catch-all clause — see `Navigation.mutate/2` for why a fallback would be dead code.
-  @impl Mutare.Mutator
-  @spec mutate(Macro.t(), Mutator.context()) :: :skip | [Mutation.t()]
-  def mutate(node, %{pipe_mode: pipe_mode}) do
+  @spec mutate(Macro.t()) :: :skip | [Mutation.t()]
+  def mutate(node) do
     case Calls.resolved_call_to(node, Phoenix.LiveView) do
-      {:ok, fun, args, rebuild} -> stream_mutations(fun, args, pipe_mode, rebuild)
+      {:ok, fun, args, rebuild} -> stream_mutations(fun, args, rebuild)
       :error -> :skip
     end
   end
@@ -94,35 +88,33 @@ defmodule Mutare.Phoenix.LiveView.Stream do
 
   # `stream_insert` swaps to `stream_delete` at the 3-arg form both functions share; the 4-arg
   # form (with `opts` — `stream_delete` has no arity-4 twin) gets the option mutations instead.
-  @spec stream_mutations(atom(), [Macro.t()], Mutator.pipe_mode(), rebuild()) ::
-          :skip | [Mutation.t()]
-  defp stream_mutations(:stream_insert, args, pipe_mode, rebuild) do
-    case Mutator.effective_arity(args, pipe_mode) do
+  @spec stream_mutations(atom(), [Macro.t()], rebuild()) :: :skip | [Mutation.t()]
+  defp stream_mutations(:stream_insert, args, rebuild) do
+    case length(args) do
       3 -> [Mutation.tagged(rebuild.(:stream_delete, args), "swap")]
       4 -> option_mutations(:stream_insert, args, rebuild, at: true)
       _ -> :skip
     end
   end
 
-  defp stream_mutations(:stream_delete, args, pipe_mode, rebuild) do
-    if Mutator.effective_arity(args, pipe_mode) == 3,
+  defp stream_mutations(:stream_delete, args, rebuild) do
+    if length(args) == 3,
       do: [Mutation.tagged(rebuild.(:stream_insert, args), "swap")],
       else: :skip
   end
 
   # `stream/4` takes `at:` too, but its `at:` positions a whole initial batch — the boundary
   # swap's signal lives on the per-item `stream_insert/4`, so only the `limit:` drop fires here.
-  defp stream_mutations(:stream, args, pipe_mode, rebuild) do
-    if Mutator.effective_arity(args, pipe_mode) == 4,
+  defp stream_mutations(:stream, args, rebuild) do
+    if length(args) == 4,
       do: option_mutations(:stream, args, rebuild, at: false),
       else: :skip
   end
 
-  defp stream_mutations(_fun, _args, _pipe_mode, _rebuild), do: :skip
+  defp stream_mutations(_fun, _args, _rebuild), do: :skip
 
-  # The option mutations of a 4-effective-arity call, read off its written options argument —
-  # always the last *visible* one (a piped receiver never holds the opts). A non-keyword options
-  # argument (a variable, a map) offers nothing.
+  # The option mutations of an arity-4 call, read off its options argument — always the last
+  # one. A non-keyword options argument (a variable, a map) offers nothing.
   @spec option_mutations(atom(), [Macro.t()], rebuild(), at: boolean()) :: :skip | [Mutation.t()]
   defp option_mutations(fun, args, rebuild, at: at?) do
     case keyword_opts(List.last(args)) do
@@ -204,7 +196,7 @@ defmodule Mutare.Phoenix.LiveView.Stream do
     end
   end
 
-  # Re-emit the call with its options argument (the last visible one) replaced.
+  # Re-emit the call with its options argument (the last one) replaced.
   @spec rebuild_opts(atom(), [Macro.t()], rebuild(), Macro.t()) :: Macro.t()
   defp rebuild_opts(fun, args, rebuild, opts), do: rebuild.(fun, List.replace_at(args, -1, opts))
 

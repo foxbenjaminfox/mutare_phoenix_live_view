@@ -28,7 +28,6 @@ defmodule Mutare.Phoenix.LiveView.Navigation do
   @behaviour Mutare.CallRouting
 
   alias Mutare.Calls
-  alias Mutare.Mutator
 
   # The `rebuild` closure `Calls.resolved_call_to/3` hands back: re-emits the call in its
   # written form with a new function name and argument list.
@@ -63,22 +62,13 @@ defmodule Mutare.Phoenix.LiveView.Navigation do
   @spec call_routes() :: [Mutare.CallRouting.route()]
   def call_routes, do: for({module, name} <- @dsl_skips, do: {module, name, :any, :skip})
 
-  # Never fires node-locally: the arity guard needs pipe context — a piped
-  # `s |> push_navigate(to: p)` writes one arg but is effectively arity 2.
+  # A pipe stage is offered as the direct call it is sugar for (`s |> push_navigate(to: p)`
+  # arrives as `push_navigate(s, to: p)`), so the arity guard reads the argument list as is.
   @impl Mutare.Mutator
-  @spec mutate(Macro.t()) :: :skip
-  def mutate(_node), do: :skip
-
-  # The engine's `Mutare.Mutator.mutations/3` always threads a context carrying `:pipe_mode`
-  # (a required key of `t:Mutare.Mutator.context/0`), so this `%{pipe_mode: …}` head is total
-  # over every context that can reach it. No catch-all clause: one would be dead code, and were
-  # the engine to ever drop `:pipe_mode` a `FunctionClauseError` surfaces that far better than a
-  # silent `:skip` masking the contract breach.
-  @impl Mutare.Mutator
-  @spec mutate(Macro.t(), Mutator.context()) :: :skip | [Macro.t()]
-  def mutate(node, %{pipe_mode: pipe_mode}) do
+  @spec mutate(Macro.t()) :: :skip | [Macro.t()]
+  def mutate(node) do
     case Calls.resolved_call_to(node, Phoenix.LiveView) do
-      {:ok, fun, args, rebuild} -> nav_swaps(fun, args, pipe_mode, rebuild)
+      {:ok, fun, args, rebuild} -> nav_swaps(fun, args, rebuild)
       :error -> :skip
     end
   end
@@ -90,20 +80,20 @@ defmodule Mutare.Phoenix.LiveView.Navigation do
   #
   # `redirect` is *not* a source for `:lv_nav`: its `to:`/`external:` kind is a different
   # axis from the remount↔patch navigation seam, and this package leaves it unmutated.
-  @spec nav_swaps(atom(), [Macro.t()], Mutator.pipe_mode(), rebuild()) :: :skip | [Macro.t()]
-  defp nav_swaps(:push_navigate, args, pipe_mode, rebuild),
-    do: swap_when_arity_2(args, pipe_mode, fn -> rebuild.(:push_patch, args) end)
+  @spec nav_swaps(atom(), [Macro.t()], rebuild()) :: :skip | [Macro.t()]
+  defp nav_swaps(:push_navigate, args, rebuild),
+    do: swap_when_arity_2(args, fn -> rebuild.(:push_patch, args) end)
 
-  defp nav_swaps(:push_patch, args, pipe_mode, rebuild),
-    do: swap_when_arity_2(args, pipe_mode, fn -> rebuild.(:push_navigate, args) end)
+  defp nav_swaps(:push_patch, args, rebuild),
+    do: swap_when_arity_2(args, fn -> rebuild.(:push_navigate, args) end)
 
-  defp nav_swaps(_fun, _args, _pipe_mode, _rebuild), do: :skip
+  defp nav_swaps(_fun, _args, _rebuild), do: :skip
 
   # `push_navigate/2` and `push_patch/2` share exactly one arity (2). Guarding on it both
   # documents that assumption and keeps every metamutant compiling should either function ever
   # gain an arity the other lacks (the asymmetry `:lv_stream`'s arity gate already guards).
-  @spec swap_when_arity_2([Macro.t()], Mutator.pipe_mode(), (-> Macro.t())) :: :skip | [Macro.t()]
-  defp swap_when_arity_2(args, pipe_mode, build) do
-    if Mutator.effective_arity(args, pipe_mode) == 2, do: [build.()], else: :skip
+  @spec swap_when_arity_2([Macro.t()], (-> Macro.t())) :: :skip | [Macro.t()]
+  defp swap_when_arity_2(args, build) do
+    if length(args) == 2, do: [build.()], else: :skip
   end
 end
