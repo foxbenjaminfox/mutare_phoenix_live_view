@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-09-26
+
 ### Changed
 
-- **Breaking: requires Mutare 0.4.0 and mutare_phoenix 0.3** (`{:mutare, "~> 0.4.0"}`,
+- **Breaking: requires Mutare 0.4.1 and mutare_phoenix 0.3** (`{:mutare, "~> 0.4.1"}`,
   `{:mutare_phoenix, "~> 0.3"}`). Mutare 0.4.0 offers a pipe stage to a mutator as the
   direct call it is sugar for, and removed the pipe-mode API these families were built on;
   every family now produces through `mutate/1`, reading the socket at argument 0 whichever
@@ -70,5 +72,6 @@ Initial release.
 - `Mutare.Phoenix.LiveView.all/0` for splicing the six families into a
   `:mutators` list, composing with `Mutare.Phoenix.all/0`.
 
-[Unreleased]: https://github.com/foxbenjaminfox/mutare_phoenix_live_view/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/foxbenjaminfox/mutare_phoenix_live_view/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/foxbenjaminfox/mutare_phoenix_live_view/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/foxbenjaminfox/mutare_phoenix_live_view/releases/tag/v0.1.0
