@@ -1,7 +1,7 @@
 defmodule Mutare.Phoenix.LiveView.MixProject do
   use Mix.Project
 
-  @version "0.2.0"
+  @version "0.2.1"
   @source_url "https://github.com/foxbenjaminfox/mutare_phoenix_live_view"
 
   def project do
@@ -52,12 +52,12 @@ defmodule Mutare.Phoenix.LiveView.MixProject do
       # `Mutare.Mutator` and call its extension points (`Mutare.Calls`, `Mutare.AST`)
       # themselves, so the dependency is this package's own, not an accident of what
       # `mutare_phoenix` happens to pull in.
-      {:mutare, "~> 0.4.1"},
+      {:mutare, "~> 0.5.0"},
       # The companion base package — this one **builds on** it: it depends on it and
       # composes its preset (`Mutare.Phoenix.all/0`) with the LiveView families on top
       # (mirroring how `phoenix_live_view` depends on `phoenix`). A consuming project
       # lists `mutare` and this package as `:dev`/`:test` deps.
-      {:mutare_phoenix, "~> 0.3"},
+      {:mutare_phoenix, "~> 0.3.1"},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false}
