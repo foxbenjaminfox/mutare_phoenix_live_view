@@ -29,6 +29,10 @@ mutare_phoenix_live_view-*.tar
 # A Mutare sandbox pointed at an example (`--sandbox examples/.<name>_sandbox`).
 /examples/.*_sandbox/
 
+# The real LiveView test fixture is a separate Mix project.
+/integration/_build/
+/integration/deps/
+
 # Dialyzer PLT files (regenerated from deps; cache the directory in CI instead).
 /priv/plts/*.plt
 /priv/plts/*.plt.hash
