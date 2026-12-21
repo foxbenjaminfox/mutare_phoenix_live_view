@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-21
+
+### Changed
+
+- Requires Mutare 0.6 (`{:mutare, "~> 0.6.0"}`) and `mutare_phoenix` 0.4 (`{:mutare_phoenix, "~> 0.4.0"}`).
+
 ## [0.2.1] - 2026-10-03
 
 ### Changed
@@ -78,7 +84,8 @@ Initial release.
 - `Mutare.Phoenix.LiveView.all/0` for splicing the six families into a
   `:mutators` list, composing with `Mutare.Phoenix.all/0`.
 
-[Unreleased]: https://github.com/foxbenjaminfox/mutare_phoenix_live_view/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/foxbenjaminfox/mutare_phoenix_live_view/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/foxbenjaminfox/mutare_phoenix_live_view/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/foxbenjaminfox/mutare_phoenix_live_view/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/foxbenjaminfox/mutare_phoenix_live_view/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/foxbenjaminfox/mutare_phoenix_live_view/releases/tag/v0.1.0
