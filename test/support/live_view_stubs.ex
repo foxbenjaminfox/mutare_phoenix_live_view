@@ -24,10 +24,16 @@ defmodule Phoenix.LiveView do
 
   @optional_callbacks mount: 3, handle_event: 3, handle_call: 3, handle_params: 3
 
-  defmacro __using__(_opts) do
-    quote do
-      @behaviour Phoenix.LiveView
+  # The real macro's shape: the `Phoenix.Component` half arrives through a nested `use` whose
+  # argument is computed, which Mutare's in-process expansion cannot follow. So a module using
+  # this stand-in compiles with both imports, while Mutare on its own sees `Phoenix.LiveView`'s
+  # alone — exactly a consumer's position without the `:extensions` entry.
+  defmacro __using__(opts) do
+    quote bind_quoted: [opts: opts] do
       import Phoenix.LiveView
+      @behaviour Phoenix.LiveView
+
+      use Phoenix.Component, Keyword.take(opts, [:global_prefixes])
     end
   end
 
@@ -59,6 +65,9 @@ defmodule Phoenix.LiveView do
   def send_update_after(_module, _assigns, _time), do: :ok
   def send_update_after(_pid, _module, _assigns, _time), do: :ok
 
+  # The `on_mount` declaration, routed `:skip` by the `:extensions` entry.
+  defmacro on_mount(_mod_or_mod_arg), do: nil
+
   # Lifecycle-hook surface (`:lv_hook`). `attach_hook/4` and `detach_hook/3` — the real (only)
   # arities, both socket-in socket-out.
   def attach_hook(socket, _name, _stage, _fun), do: socket
@@ -78,22 +87,40 @@ defmodule Phoenix.LiveComponent do
 
   @optional_callbacks update: 2, handle_event: 3
 
-  defmacro __using__(_opts) do
+  defmacro __using__(opts \\ []) do
     quote do
-      @behaviour Phoenix.LiveComponent
       import Phoenix.LiveView
+      @behaviour Phoenix.LiveComponent
+
+      use Phoenix.Component, Keyword.take(unquote(opts), [:global_prefixes])
     end
   end
 end
 
-# Module-key targets for `:lv_nav`'s `call_routes/0` `:skip` registration (the `live`/
-# `live_session` route DSL and the `attr`/`slot`/`embed_templates` declarative assigns). The
-# registration is purely syntactic, so no DSL macros are required here — the modules only need
-# to exist. (`on_mount`'s target is the `Phoenix.LiveView` stand-in above.)
+# The compile-time DSL `Mutare.Phoenix.LiveView.call_routes/0` routes `:skip` (the `live`/
+# `live_session` route DSL and the `attr`/`slot`/`embed_templates` declarative assigns), at the
+# real arities and expanding to nothing. A bare `slot :item do … end` resolves to
+# `Phoenix.Component` only through an import the module can see, and import resolution reflects
+# on what the module exports — so the macros must exist. (`on_mount`'s target is the
+# `Phoenix.LiveView` stand-in above.)
 defmodule Phoenix.LiveView.Router do
   @moduledoc false
+
+  defmacro live(_path, _live_view, _action \\ nil, _opts \\ []), do: nil
+  defmacro live_session(_name, _opts \\ [], _block), do: nil
 end
 
 defmodule Phoenix.Component do
   @moduledoc false
+
+  # Returns a *list* of quoted forms, as the real macro does — a second shape Mutare's
+  # in-process expansion recovers no import from.
+  defmacro __using__(_opts \\ []) do
+    [nil, quote(do: import(Phoenix.Component))]
+  end
+
+  defmacro attr(_name, _type, _opts \\ []), do: nil
+  defmacro slot(_name, _opts \\ []), do: nil
+  defmacro slot(_name, _opts, _block), do: nil
+  defmacro embed_templates(_pattern, _opts \\ []), do: nil
 end

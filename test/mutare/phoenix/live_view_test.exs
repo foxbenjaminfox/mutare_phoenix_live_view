@@ -1,6 +1,16 @@
+defmodule Mutare.Phoenix.LiveViewTest.RoutesOnly do
+  @moduledoc false
+  # The front module's routes without its `use` expansion — the control for `expand_use/3`.
+  @behaviour Mutare.CallRouting
+
+  @impl Mutare.CallRouting
+  defdelegate call_routes, to: Mutare.Phoenix.LiveView
+end
+
 defmodule Mutare.Phoenix.LiveViewTest do
   @moduledoc """
-  The package's preset (`all/0`, the six LiveView families) and a cross-family integration
+  The package's preset (`all/0`, the six LiveView families), its `:extensions` half (the
+  compile-time DSL `:skip` routes and the `use` expansion), and a cross-family integration
   check: a realistic LiveView + auth-hook + controller surface mutated by every family — the
   six LiveView families, the three base families it is composed with, and the built-in
   `:convention` that covers the auth `:cont`/`:halt` swap — recording the expected names and
@@ -10,7 +20,10 @@ defmodule Mutare.Phoenix.LiveViewTest do
 
   import Mutare.Test
 
+  alias Mutare.CallRouting.Registry
+  alias Mutare.CallRouting.Spec
   alias Mutare.Phoenix.LiveView, as: LV
+  alias Mutare.UseExpansion.Expansion
 
   doctest Mutare.Phoenix.LiveView
 
@@ -56,6 +69,151 @@ defmodule Mutare.Phoenix.LiveViewTest do
                [:convention] ++
                  base_names ++
                  [:lv_nav, :lv_reply, :lv_stream, :lv_event, :lv_send_update, :lv_hook]
+    end
+  end
+
+  # The treatment a `module_key`/`name`/`arity` call matches in `registry`, or `nil` when
+  # unregistered. `Registry.lookup/4` returns the matched `%Entry{}` carrying its `%Spec{}`;
+  # `Spec.routing/2` expands its (static `:skip`) treatment over the arity.
+  defp routing(registry, module_key, name, arity) do
+    case Registry.lookup(registry, module_key, name, arity) do
+      nil -> nil
+      entry -> Spec.routing(entry.spec, arity)
+    end
+  end
+
+  # The registry a run builds from `:extensions` alone — no mutator enabled.
+  defp registry(extensions), do: Registry.build([], [], Mutare.Extension.validate!(extensions))
+
+  describe "the :extensions entry — call_routes/0 (the compile-time DSL, :skip)" do
+    test "the front module is an extension, and none of the families is" do
+      assert Mutare.Extension.extension?(LV)
+      refute Enum.any?(LV.all(), &Mutare.Extension.extension?/1)
+    end
+
+    test "routes the live route DSL and on_mount, whichever families are enabled" do
+      registry = registry([LV])
+
+      assert routing(registry, [:Phoenix, :LiveView, :Router], :live, 3) == :skip
+      assert routing(registry, [:Phoenix, :LiveView, :Router], :live_session, 2) == :skip
+      assert routing(registry, [:Phoenix, :LiveView], :on_mount, 1) == :skip
+
+      # An unregistered name is unaffected — the mutated runtime calls stay reachable.
+      assert routing(registry, [:Phoenix, :LiveView], :push_navigate, 2) == nil
+      assert routing(registry, [:Phoenix, :LiveView, :Router], :unknown, 1) == nil
+    end
+
+    test "routes the declarative-assigns DSL and ~H" do
+      registry = registry([LV])
+
+      assert routing(registry, [:Phoenix, :Component], :attr, 3) == :skip
+      assert routing(registry, [:Phoenix, :Component], :slot, 2) == :skip
+      assert routing(registry, [:Phoenix, :Component], :embed_templates, 1) == :skip
+      assert routing(registry, [:Phoenix, :Component], :sigil_H, 2) == :skip
+    end
+
+    test "every route skips a whole LiveView DSL call" do
+      dsl_modules = [Phoenix.LiveView.Router, Phoenix.LiveView, Phoenix.Component]
+
+      assert Enum.all?(LV.call_routes(), fn
+               {module, name, arity, :skip} ->
+                 module in dsl_modules and is_atom(name) and arity in [:any, 2]
+
+               _other ->
+                 false
+             end)
+    end
+
+    test "coalesces with Mutare.Phoenix's identical ~H route, in either order" do
+      for extensions <- [[Mutare.Phoenix, LV], [LV, Mutare.Phoenix]] do
+        registry = registry(extensions)
+
+        assert routing(registry, [:Phoenix, :Component], :sigil_H, 2) == :skip
+        assert routing(registry, [:Phoenix, :Router], :scope, 2) == :skip
+        assert routing(registry, [:Phoenix, :Component], :slot, 3) == :skip
+      end
+    end
+  end
+
+  describe "the :extensions entry — expand_use/3" do
+    @context %{module: MyLive, opts: []}
+
+    test "states the imports and behaviour of the three Phoenix uses" do
+      for {used, behaviours} <- [
+            {Phoenix.LiveView, [Phoenix.LiveView]},
+            {Phoenix.LiveComponent, [Phoenix.LiveComponent]},
+            {Phoenix.Component, []}
+          ] do
+        assert %Expansion{directives: directives, behaviours: ^behaviours} =
+                 LV.expand_use(used, [], @context)
+
+        imports = Enum.map(directives, &Macro.to_string/1)
+        assert "import Phoenix.Component" in imports
+        assert "import Phoenix.LiveView" in imports == (behaviours != [])
+      end
+    end
+
+    test "declines every other use" do
+      assert LV.expand_use(GenServer, [], @context) == :decline
+      assert LV.expand_use(Phoenix.Controller, [], @context) == :decline
+    end
+
+    # A module whose only mutable code sits in declarations: a `slot` block, its `attr`, and
+    # an `on_mount`. The stand-in `use Phoenix.LiveView` hides its `Phoenix.Component` import
+    # from Mutare the way the real macro does, so the bare `slot` resolves to `Phoenix.Component`
+    # only through the extension's stated import.
+    @declarations """
+    defmodule CardLive do
+      use Phoenix.LiveView
+
+      on_mount {DemoWeb.UserAuth, :default}
+
+      slot :item do
+        attr :size, :integer, values: [1, 2]
+      end
+
+      attr :columns, :integer, default: 3
+      embed_templates "cards/*"
+    end
+    """
+
+    test "with the extension, a slot block's declarations are not mutated" do
+      assert diffs(@declarations, [:builtins] ++ LV.all(), extensions: [LV]) == []
+      assert_metamutant_compiles(@declarations, [:builtins] ++ LV.all(), extensions: [LV])
+    end
+
+    test "control: the routes alone leave the slot block unresolved, and so mutated" do
+      families =
+        @declarations
+        |> diffs([:builtins] ++ LV.all(), extensions: [__MODULE__.RoutesOnly])
+        |> Enum.map(&elem(&1, 0))
+        |> MapSet.new()
+
+      assert MapSet.subset?(MapSet.new([:atom, :integer]), families)
+    end
+
+    test "the stated import and behaviour serve the families: bare calls and the :lv_reply gate" do
+      for use_line <- ["use Phoenix.LiveView", "use Phoenix.LiveComponent"] do
+        source = """
+        defmodule PingLive do
+          #{use_line}
+
+          def handle_event("ping", _params, socket) do
+            {:reply, %{pong: true}, push_patch(socket, to: "/pong")}
+          end
+        end
+        """
+
+        # Two whole imports are now in scope, so core qualifies the renamed sibling: a bare
+        # `push_navigate` could be ambiguous between them for all it can tell.
+        assert [
+                 {"push_patch(socket, to: \"/pong\")",
+                  "Elixir.Phoenix.LiveView.push_navigate(socket, to: \"/pong\")"}
+               ] = diffs_for(source, LV.all(), :lv_nav, extensions: [LV])
+
+        assert [{_reply, "{:noreply, push_patch(socket, to: \"/pong\")}"}] =
+                 diffs_for(source, LV.all(), :lv_reply, extensions: [LV])
+      end
     end
   end
 

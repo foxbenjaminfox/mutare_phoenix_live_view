@@ -1,30 +1,17 @@
 defmodule Mutare.Phoenix.LiveView.NavigationTest do
   @moduledoc """
-  `:lv_nav` — swaps the socket-navigation call between `push_navigate` ↔ `push_patch`.
-  Pipe-aware (`mutate/2`): the rename only fires for the arity-2 form both functions share, so
-  the swap stays compile-safe and the effective arity is recovered through pipe context. Matches
-  direct, aliased, and bare-imported (`use`-style) forms; `redirect` is never a source. Also
-  carries the defensive LiveView-DSL `:skip` registration.
+  `:lv_nav` — swaps the socket-navigation call between `push_navigate` ↔ `push_patch`. The
+  rename only fires for the arity-2 form both functions share, so the swap stays compile-safe;
+  a pipe stage arrives as the direct call it is sugar for. Matches direct, aliased, and
+  bare-imported (`use`-style) forms; `redirect` is never a source.
   """
   use ExUnit.Case, async: true
 
   import Mutare.Test
 
-  alias Mutare.CallRouting.Spec
-  alias Mutare.CallRouting.Registry
   alias Mutare.Phoenix.LiveView.Navigation
 
   defp nav_diffs(source), do: diffs_for(source, [Navigation], :lv_nav)
-
-  # The per-position treatment list a `module_key`/`name`/`arity` call matches in `registry`,
-  # or `nil` when unregistered. `Registry.lookup/4` returns the matched `%Entry{}` carrying
-  # its `%Spec{}`; `Spec.routing/2` expands its (static `:skip`) treatment over the arity.
-  defp routing(registry, module_key, name, arity) do
-    case Registry.lookup(registry, module_key, name, arity) do
-      nil -> nil
-      entry -> Spec.routing(entry.spec, arity)
-    end
-  end
 
   # Wrap a body in a LiveView module that imports `Phoenix.LiveView`, the `use …, :live_view`
   # form (so bare `push_navigate`/`push_patch` resolve).
@@ -108,45 +95,12 @@ defmodule Mutare.Phoenix.LiveView.NavigationTest do
     end
   end
 
-  describe "the arity-2 guard (compile-safety, recovered through pipe context)" do
+  describe "the arity-2 guard (compile-safety)" do
     test "a qualified non-arity-2 push_navigate is left alone" do
       source =
         "defmodule L do\n  def go(s, x), do: Phoenix.LiveView.push_navigate(s, [to: \"/x\"], x)\nend\n"
 
       assert nav_diffs(source) == []
-    end
-  end
-
-  describe "call_routes/0 — the defensive LiveView DSL :skip (whole calls)" do
-    test "registers the live route DSL so core leaves route declarations raw" do
-      registry = Registry.build([], Mutare.Mutators.resolve([Navigation]))
-
-      assert routing(registry, [:Phoenix, :LiveView, :Router], :live, 3) == :skip
-
-      assert routing(registry, [:Phoenix, :LiveView, :Router], :live_session, 2) == :skip
-
-      assert routing(registry, [:Phoenix, :LiveView], :on_mount, 1) == :skip
-
-      # An unregistered name is unaffected — the mutated runtime calls stay reachable.
-      assert routing(registry, [:Phoenix, :LiveView], :push_navigate, 2) == nil
-      assert routing(registry, [:Phoenix, :LiveView, :Router], :unknown, 1) == nil
-    end
-
-    test "registers the declarative-assigns DSL (attr/slot/embed_templates)" do
-      registry = Registry.build([], Mutare.Mutators.resolve([Navigation]))
-
-      assert routing(registry, [:Phoenix, :Component], :attr, 3) == :skip
-      assert routing(registry, [:Phoenix, :Component], :slot, 2) == :skip
-      assert routing(registry, [:Phoenix, :Component], :embed_templates, 1) == :skip
-    end
-
-    test "every registered entry targets the LiveView DSL and skips the call at any arity" do
-      dsl_modules = [Phoenix.LiveView.Router, Phoenix.LiveView, Phoenix.Component]
-
-      assert Enum.all?(Navigation.call_routes(), fn
-               {module, name, :any, :skip} -> module in dsl_modules and is_atom(name)
-               _other -> false
-             end)
     end
   end
 

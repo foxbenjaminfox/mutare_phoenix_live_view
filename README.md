@@ -6,8 +6,8 @@
 [![License](https://img.shields.io/hexpm/l/mutare_phoenix_live_view.svg)](https://github.com/foxbenjaminfox/mutare_phoenix_live_view/blob/master/LICENSE)
 
 Custom [Mutare](https://hex.pm/packages/mutare) mutators for the **Phoenix LiveView surface** —
-the socket navigation, callback reply tuples, stream operations, pushed client events, and
-child-component updates a LiveView performs.
+the socket navigation, callback reply tuples, stream operations, pushed client events,
+child-component updates, and lifecycle-hook attachment a LiveView performs.
 
 A LiveView callback's whole observable contract is **which socket-transforming call ran and
 what tuple it returned** — the navigation kind, the reply it sent, the stream op it performed.
@@ -66,23 +66,27 @@ defp deps do
 end
 ```
 
-Then list the families in `.mutare.exs`. Setting `:mutators` **replaces** Mutare's default set,
-so include the `:builtins` group token to keep the built-ins on (it includes `:convention`):
+Then list the families in `.mutare.exs`, and `Mutare.Phoenix.LiveView` itself under
+`:extensions`. Setting `:mutators` **replaces** Mutare's default set, so include the
+`:builtins` group token to keep the built-ins on (it includes `:convention`):
 
 ```elixir
 # .mutare.exs — a LiveView app
-[mutators: [:builtins] ++ Mutare.Phoenix.LiveView.all()]
+[
+  mutators: [:builtins] ++ Mutare.Phoenix.LiveView.all(),
+  extensions: [Mutare.Phoenix.LiveView]
+]
 ```
 
 For a full-stack app, combine all four groups to include the conn-level and controller-level
-families, and list `Mutare.Phoenix` under `:extensions` for its Phoenix macro routing:
+families, and list `Mutare.Phoenix` under `:extensions` too, for its `Phoenix.Router` routing:
 
 ```elixir
 # .mutare.exs — a full-stack Phoenix + LiveView app
 [
   mutators:
     [:builtins] ++ Mutare.Plug.all() ++ Mutare.Phoenix.all() ++ Mutare.Phoenix.LiveView.all(),
-  extensions: [Mutare.Phoenix]
+  extensions: [Mutare.Phoenix, Mutare.Phoenix.LiveView]
 ]
 ```
 
@@ -93,6 +97,20 @@ families, and list `Mutare.Phoenix` under `:extensions` for its Phoenix macro ro
 ```
 mix mutare
 ```
+
+## The `:extensions` entry
+
+Listed under `:extensions`, `Mutare.Phoenix.LiveView` keeps Mutare out of LiveView's
+compile-time declarations, whichever families you enable. It routes `live` / `live_session`,
+`on_mount`, `attr` / `slot` / `embed_templates`, and `~H` as inert calls: they run once, when
+the module compiles, so a mutation inside one could never activate — every mutant in a
+`slot :item do attr … end` block would be an unkillable survivor. Callback bodies, and
+everything around a `~H`, are still mutated.
+
+It also tells Mutare what `use Phoenix.LiveView`, `use Phoenix.LiveComponent`, and
+`use Phoenix.Component` import, directly or through `use MyAppWeb, :live_view`. Mutare cannot
+read the `Phoenix.Component` import off those macros itself, and without it a bare `slot` or
+`~H` is not recognised as `Phoenix.Component`'s.
 
 ## Why not the built-in atom mutators?
 

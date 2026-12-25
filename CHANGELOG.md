@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`Mutare.Phoenix.LiveView` is now an `:extensions` entry, and the compile-time DSL routes
+  moved to it from `Mutare.Phoenix.LiveView.Navigation`.** Add it to your `.mutare.exs`:
+  `extensions: [Mutare.Phoenix.LiveView]` (alongside `Mutare.Phoenix` in a full-stack app).
+  Without it, `live` / `live_session` and `on_mount` are no longer skipped. The routes were
+  registered by listing `:lv_nav` under `:mutators`, so leaving that family out silently
+  changed how declarations were treated; they are now independent of the families enabled.
+- In a module that `use`s `Phoenix.LiveView` or `Phoenix.LiveComponent`, a swapped bare call
+  is reported qualified (`push_patch(socket, to: p)` →
+  `Elixir.Phoenix.LiveView.push_navigate(socket, to: p)`). With the extension Mutare sees both
+  the `Phoenix.LiveView` and `Phoenix.Component` imports, and it qualifies a renamed call
+  whenever more than one whole import is in scope. Modules that also import anything else —
+  every module of a generated app — were already reported this way.
+
+### Fixed
+
+- `attr`, `slot`, and `embed_templates` declarations are left unmutated. Their `:skip` routes
+  never applied in a real project: Mutare does not recover `import Phoenix.Component` from
+  `use Phoenix.Component` / `use Phoenix.LiveView` / `use Phoenix.LiveComponent`, so the bare
+  calls were not recognised, and every mutant inside a `slot :item do attr … end` block was an
+  unkillable survivor. The extension now states what those `use`s import
+  (`Mutare.UseExpansion`).
+
+### Added
+
+- The extension routes `Phoenix.Component.sigil_H/2` (`~H`) `:skip`, the same route
+  `Mutare.Phoenix` declares, so `Mutare.Phoenix.LiveView` can be listed on its own.
+
 ## [0.2.2] - 2026-12-21
 
 ### Changed

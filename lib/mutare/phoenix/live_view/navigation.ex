@@ -17,15 +17,8 @@ defmodule Mutare.Phoenix.LiveView.Navigation do
 
   Matches direct (`Phoenix.LiveView.push_navigate(...)`), aliased, and bare-imported
   (`use`-injected) calls. Silence a site with `# mutare:ignore[lv_nav]`.
-
-  Also routes the LiveView compile-time DSL `:skip` — the `Phoenix.LiveView.Router`
-  route declarations (`live`/`live_session`), `on_mount` hook declarations, and
-  `Phoenix.Component`'s declarative assigns and template embedding (`attr`/`slot`/
-  `embed_templates`) — so each of those calls is an inert leaf: Mutare neither descends into
-  the declaration nor rewrites the call.
   """
   @behaviour Mutare.Mutator
-  @behaviour Mutare.CallRouting
 
   alias Mutare.Calls
 
@@ -33,34 +26,9 @@ defmodule Mutare.Phoenix.LiveView.Navigation do
   # written form with a new function name and argument list.
   @typep rebuild :: (atom(), [Macro.t()] -> Macro.t())
 
-  # The LiveView compile-time DSL, routed `:skip` (call-level: an inert leaf, nothing offered or
-  # descended).
-  # `:any` arity covers every written form (`live/2..4`, `live_session/2..3`, `attr/2..3`, …).
-  @dsl_skips [
-    # Route declarations (`import Phoenix.LiveView.Router` in the consumer's router).
-    {Phoenix.LiveView.Router, :live},
-    {Phoenix.LiveView.Router, :live_session},
-    # Lifecycle hook declaration at the top of a LiveView module.
-    {Phoenix.LiveView, :on_mount},
-    # Declarative assigns / template embedding (`Phoenix.Component`, imported by
-    # `use Phoenix.LiveView` / `use Phoenix.LiveComponent`).
-    {Phoenix.Component, :attr},
-    {Phoenix.Component, :slot},
-    {Phoenix.Component, :embed_templates}
-  ]
-
   @impl Mutare.Mutator
   @spec name() :: :lv_nav
   def name, do: :lv_nav
-
-  # Defensive, not a route mutator: `live`/`live_session` routes, `on_mount` declarations, and
-  # `attr`/`slot`/`embed_templates` declarations are compile-time code that runs once as
-  # mutant 0, so mutations inside them can never activate under Mutare's compile-once model.
-  # Skipping the DSL keeps core from wasting mutant ids on it. LiveView *callback* bodies are
-  # ordinary runtime code and are still mutated.
-  @impl Mutare.CallRouting
-  @spec call_routes() :: [Mutare.CallRouting.route()]
-  def call_routes, do: for({module, name} <- @dsl_skips, do: {module, name, :any, :skip})
 
   # A pipe stage is offered as the direct call it is sugar for (`s |> push_navigate(to: p)`
   # arrives as `push_navigate(s, to: p)`), so the arity guard reads the argument list as is.

@@ -22,7 +22,7 @@ for pkg <- ["mutare_plug", "mutare_phoenix", "mutare_phoenix_live_view"],
 #       mutators:
 #         [:builtins] ++ Mutare.Plug.all() ++ Mutare.Phoenix.all() ++
 #           Mutare.Phoenix.LiveView.all(),
-#       extensions: [Mutare.Phoenix]
+#       extensions: [Mutare.Phoenix, Mutare.Phoenix.LiveView]
 #     ]
 #
 # (`:builtins` already includes `:convention`). Here we list `:convention` explicitly — rather
@@ -32,5 +32,5 @@ for pkg <- ["mutare_plug", "mutare_phoenix", "mutare_phoenix_live_view"],
   paths: ["lib/demo"],
   mutators:
     [:convention] ++ Mutare.Plug.all() ++ Mutare.Phoenix.all() ++ Mutare.Phoenix.LiveView.all(),
-  extensions: [Mutare.Phoenix]
+  extensions: [Mutare.Phoenix, Mutare.Phoenix.LiveView]
 ]
