@@ -68,13 +68,13 @@ defmodule Mutare.Phoenix.LiveView.SendUpdateTest do
                [
                  {"send_update_after(Cart, [id: 1], 1000)", ":erlang.make_ref()"},
                  {"send_update_after(Cart, [id: 1], 1000)",
-                  "(send_update(Cart, id: 1)\n:erlang.make_ref())"}
+                  "(send_update(Cart, id: 1); :erlang.make_ref())"}
                ]
     end
 
     test "the arity-4 pid form keeps the pid on the immediate send_update/3" do
       assert {"send_update_after(pid, Cart, [id: 1], 1000)",
-              "(send_update(pid, Cart, id: 1)\n:erlang.make_ref())"} in su_diffs(
+              "(send_update(pid, Cart, id: 1); :erlang.make_ref())"} in su_diffs(
                live("  def go(pid), do: send_update_after(pid, Cart, [id: 1], 1000)")
              )
     end
@@ -84,7 +84,7 @@ defmodule Mutare.Phoenix.LiveView.SendUpdateTest do
         "defmodule L do\n  def go(s), do: Phoenix.LiveView.send_update_after(Cart, [id: 1], 5)\nend\n"
 
       assert {"Phoenix.LiveView.send_update_after(Cart, [id: 1], 5)",
-              "(Phoenix.LiveView.send_update(Cart, id: 1)\n:erlang.make_ref())"} in su_diffs(
+              "(Phoenix.LiveView.send_update(Cart, id: 1); :erlang.make_ref())"} in su_diffs(
                source
              )
     end
@@ -98,7 +98,7 @@ defmodule Mutare.Phoenix.LiveView.SendUpdateTest do
       """
 
       assert {"LV.send_update_after(Cart, [id: 1], 5)",
-              "(LV.send_update(Cart, id: 1)\n:erlang.make_ref())"} in su_diffs(source)
+              "(LV.send_update(Cart, id: 1); :erlang.make_ref())"} in su_diffs(source)
     end
   end
 
@@ -152,7 +152,7 @@ defmodule Mutare.Phoenix.LiveView.SendUpdateTest do
       assert su_diffs(live("  def go(s), do: s |> send_update_after([id: 1], 1000)")) == [
                {"s |> send_update_after([id: 1], 1000)", ":erlang.make_ref()"},
                {"s |> send_update_after([id: 1], 1000)",
-                "(s |> send_update(id: 1)\n:erlang.make_ref())"}
+                "(s |> send_update(id: 1); :erlang.make_ref())"}
              ]
     end
   end
