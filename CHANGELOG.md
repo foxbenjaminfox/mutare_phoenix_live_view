@@ -12,9 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Mutare.Phoenix.LiveView` is now an `:extensions` entry, and the compile-time DSL routes
   moved to it from `Mutare.Phoenix.LiveView.Navigation`.** Add it to your `.mutare.exs`:
   `extensions: [Mutare.Phoenix.LiveView]` (alongside `Mutare.Phoenix` in a full-stack app).
-  Without it, `live` / `live_session` and `on_mount` are no longer skipped. The routes were
-  registered by listing `:lv_nav` under `:mutators`, so leaving that family out silently
-  changed how declarations were treated; they are now independent of the families enabled.
+  Without it, `live` / `live_session` are no longer skipped. (`on_mount` is unaffected: it
+  takes no `do` block, and Mutare does not descend into such a call in a module body.) The
+  routes were registered by listing `:lv_nav` under `:mutators`, so leaving that family out
+  silently changed how declarations were treated; they are now independent of the families
+  enabled.
 - In a module that `use`s `Phoenix.LiveView` or `Phoenix.LiveComponent`, a swapped bare call
   is reported qualified (`push_patch(socket, to: p)` →
   `Elixir.Phoenix.LiveView.push_navigate(socket, to: p)`). With the extension Mutare sees both
