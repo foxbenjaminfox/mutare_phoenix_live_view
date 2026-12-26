@@ -61,7 +61,7 @@ defp deps do
     {:mutare, "~> 0.6.0", only: [:dev, :test], runtime: false},
     {:mutare_plug, "~> 0.3", only: [:dev, :test], runtime: false},
     {:mutare_phoenix, "~> 0.4", only: [:dev, :test], runtime: false},
-    {:mutare_phoenix_live_view, "~> 0.2", only: [:dev, :test], runtime: false}
+    {:mutare_phoenix_live_view, "~> 0.3", only: [:dev, :test], runtime: false}
   ]
 end
 ```
