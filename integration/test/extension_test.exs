@@ -13,6 +13,13 @@ defmodule LiveViewIntegration.Web do
     end
   end
 
+  def router do
+    quote do
+      use Phoenix.Router, helpers: false
+      import Phoenix.LiveView.Router
+    end
+  end
+
   defmacro __using__(which) when is_atom(which), do: apply(__MODULE__, which, [])
 end
 
@@ -79,6 +86,55 @@ defmodule LiveViewIntegration.ExtensionTest do
 
       assert :integer in families
       assert :atom in families
+    end
+  end
+
+  describe "router declarations are compile-time code, left unmutated" do
+    @router_heads [
+      {"use Phoenix.Router and import Phoenix.LiveView.Router",
+       "use Phoenix.Router\n  import Phoenix.LiveView.Router"},
+      {"use LiveViewIntegration.Web, :router", "use LiveViewIntegration.Web, :router"}
+    ]
+
+    # `scope` is `Phoenix.Router`'s, which this extension does not route: Mutare descends
+    # into its block, so the `live` and the `live_session` inside it are each reached on
+    # their own. Only the `live_session` has a `do` block of its own.
+    defp router(head) do
+      """
+      defmodule Router do
+        #{head}
+
+        scope "/", Shop do
+          live "/cart", CartLive, :index
+
+          live_session :authed, on_mount: [{Shop.Auth, :ensure}] do
+            live "/orders/:id", OrderLive, :show
+          end
+        end
+      end
+      """
+    end
+
+    defp originals(source, extensions) do
+      source |> diffs(@mutators, extensions: extensions) |> Enum.map(&elem(&1, 1))
+    end
+
+    for {label, head} <- @router_heads do
+      test "under `#{label}`" do
+        assert diffs(router(unquote(head)), @mutators, extensions: [Mutare.Phoenix.LiveView]) ==
+                 []
+      end
+
+      # The control: each of the two routes is what keeps Mutare out of its declaration.
+      test "under `#{label}`, without the extension the declarations are mutated" do
+        originals = originals(router(unquote(head)), [])
+
+        # `live`'s arguments, inside the `scope` block.
+        assert ~S|"/cart"| in originals
+        # `live_session`'s arguments, and the `live` inside its block.
+        assert ":authed" in originals
+        assert ~S|"/orders/:id"| in originals
+      end
     end
   end
 
